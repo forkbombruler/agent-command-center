@@ -1,0 +1,33 @@
+name: Feature request
+description: Propose a scoped improvement.
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Operator problem
+      description: What concrete problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Explain the smallest useful behavior and its truth/data boundaries.
+    validations:
+      required: true
+  - type: dropdown
+    id: boundary
+    attributes:
+      label: Data/write impact
+      options:
+        - Synthetic only
+        - Read-only local metadata
+        - Changes security or write boundaries
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

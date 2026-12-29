@@ -58,6 +58,16 @@ Live mode:
 
 It does **not** calculate tokens, cost, quotas, or reset times. It does not provide authentication, multi-user access, remote deployment, alerts, or production write controls.
 
+In a read-only snapshot, `kanban.compatibility` describes whether the adapter could read the board:
+
+- `compatible`: the fixed query succeeded, even if the board is empty.
+- `missing_database`: the board database path was not found.
+- `unsupported_schema`: the query needs a table or column that is missing.
+- `unknown`: another failure prevented a reliable diagnosis.
+
+An unavailable board returns no tasks. Its zero counts do not mean the board is empty.
+The synthetic decision demo does not inspect a database.
+
 ## Status semantics
 
 | State | Meaning |

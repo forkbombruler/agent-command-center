@@ -121,13 +121,14 @@ def classify_task(row: sqlite3.Row, observed_epoch: float) -> tuple[str, str]:
 def collect_tasks(db_path: Path, observed_epoch: float, observed_at: str) -> dict[str, Any]:
     source = "kanban.db:allowlisted-columns"
     unavailable = {
+        "compatibility": "unknown",
         "source": "unavailable", "observed_at": observed_at, "truth_class": "unavailable",
         "state_counts": {state: 0 for state in NOW_STATES}, "now": [], "blocker_queue": [],
     }
     if db_path.is_symlink():
         return unavailable
     try:
-        uri = f"file:{db_path.resolve()}?mode=ro"
+        uri = db_path.resolve(strict=True).as_uri() + "?mode=ro"
         with sqlite3.connect(uri, uri=True, timeout=1) as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
@@ -136,6 +137,14 @@ def collect_tasks(db_path: Path, observed_epoch: float, observed_at: str) -> dic
                 "r.status AS run_status FROM tasks t LEFT JOIN task_runs r ON r.id=t.current_run_id "
                 "ORDER BY t.created_at DESC"
             ).fetchall()
+    except FileNotFoundError:
+        return {**unavailable, "compatibility": "missing_database"}
+    except sqlite3.OperationalError as error:
+        # SQLITE_ERROR alone also covers unrelated failures. Only classify
+        # missing names from the fixed query, never forward SQLite's message.
+        if str(error).startswith(("no such table:", "no such column:")):
+            return {**unavailable, "compatibility": "unsupported_schema"}
+        return unavailable
     except (OSError, sqlite3.Error):
         return unavailable
 
@@ -161,6 +170,7 @@ def collect_tasks(db_path: Path, observed_epoch: float, observed_at: str) -> dic
     blockers = [dict(item, actionability_rank=rank[item["state"]]) for item in items if item["state"] in rank]
     blockers.sort(key=lambda item: (item["actionability_rank"], -item["priority"], item["id"]))
     return {
+        "compatibility": "compatible",
         "source": source, "observed_at": observed_at, "truth_class": "observed",
         "state_counts": {state: counts.get(state, 0) for state in NOW_STATES},
         "now": items, "blocker_queue": blockers,

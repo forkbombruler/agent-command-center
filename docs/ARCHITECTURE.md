@@ -35,6 +35,16 @@ Live mode has no write route. The `/api/decisions` endpoint returns 403 unless t
 
 There is no authentication or transport encryption because remote serving is explicitly out of scope. Do not deploy this implementation behind a public listener.
 
+## Kanban compatibility
+
+The read-only adapter uses the existing allowlisted query as its compatibility check.
+It does not enumerate tables or retry with broader columns. A successful query means
+`compatible`, not a guarantee about the entire schema. A missing file is reported as
+`missing_database`. Only SQLite's missing-table and missing-column diagnostics map to
+`unsupported_schema`; other failures, including a rejected symlink, remain `unknown`.
+All failures keep the unavailable truth label and empty task lists. The public field
+contains only a fixed label, never a path, query or exception message.
+
 ## Known limitations
 
 - Not production-ready and not a security boundary between same-user processes.

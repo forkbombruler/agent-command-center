@@ -85,6 +85,37 @@ class AdapterTests(unittest.TestCase):
         path.write_text("model:\n  default: first\n  provider: provider-a\nother:\n  model: secret\n", encoding="utf-8")
         self.assertEqual(read_model_config(path), {"default": "first", "provider": "provider-a", "source": "live"})
 
+    def test_kanban_compatibility_is_coarse_and_read_only(self):
+        self.assertEqual(self.snapshot()["kanban"]["compatibility"], "compatible")
+        for board, expected in [
+            ("absent", "missing_database"),
+            ("no-table", "unsupported_schema"),
+            ("no-column", "unsupported_schema"),
+            ("not-a-database", "unknown"),
+        ]:
+            with self.subTest(board=board):
+                path = self.root / "kanban" / "boards" / board / "kanban.db"
+                path.parent.mkdir()
+                if board == "not-a-database":
+                    path.write_bytes(b"not a database")
+                elif board != "absent":
+                    with sqlite3.connect(path) as db:
+                        db.execute("CREATE TABLE task_runs (id INTEGER, status TEXT)")
+                        if board == "no-column":
+                            db.execute("CREATE TABLE tasks (id TEXT, current_run_id INTEGER)")
+                            db.execute("INSERT INTO tasks VALUES ('sample-row', NULL)")
+
+                before = path.read_bytes() if path.exists() else None
+                kanban = collect_snapshot(self.root, board, clock=lambda: self.CLOCK)["kanban"]
+                self.assertEqual(kanban["compatibility"], expected)
+                self.assertEqual(kanban["truth_class"], "unavailable")
+                self.assertEqual(kanban["now"], [])
+                self.assertEqual(kanban["blocker_queue"], [])
+                self.assertFalse(any(kanban["state_counts"].values()))
+                for detail in (str(self.root), "no such", "SELECT", "sample-row"):
+                    self.assertNotIn(detail, json.dumps(kanban))
+                self.assertEqual(path.read_bytes() if path.exists() else None, before)
+
     def test_missing_sources_are_explicitly_unavailable(self):
         snapshot = collect_snapshot(self.root / "missing", "demo", clock=lambda: self.CLOCK)
         self.assertEqual(snapshot["kanban"]["truth_class"], "unavailable")
